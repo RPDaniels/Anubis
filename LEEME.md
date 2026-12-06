@@ -8,7 +8,7 @@ para ZX Spectrum 48K y una versión web jugable en el navegador.
 
 | Carpeta | Qué hay |
 |---|---|
-| `msx/` | `ANUBIS_EGIPTO.cas` (cinta) y `ANUBIS_EGIPTO.rom` (cartucho de 32 KB) |
+| `msx/` | `ANUBIS_EGIPTO.cas` (cinta), `ANUBIS_EGIPTO_CARGA.cas` (cinta con pantalla de carga) y `ANUBIS_EGIPTO.rom` (cartucho de 32 KB, con portada) |
 | `spectrum/` | `ANUBIS_ZX.z80` (snapshot 48K) y `ANUBIS_ZX.tap` (cinta con cargador BASIC) |
 | `web/` | Versión jugable en el navegador (WebMSX + JSSpeccy). Ver `web/LEEME.txt` |
 | `fuentes/msx/` | Herramientas Python que generan la versión MSX (CAS y ROM) |
@@ -34,7 +34,8 @@ para ZX Spectrum 48K y una versión web jugable en el navegador.
 **MSX**
 - Cinta: `BLOAD"CAS:",R` con `ANUBIS_EGIPTO.cas` (openMSX, blueMSX, WebMSX con BIOS de MSX).
   Para un MSX real, convierte el CAS a audio con `python3 fuentes/msx/cas2wav.py ANUBIS_EGIPTO.cas anubis.wav`.
-- Cartucho: `ANUBIS_EGIPTO.rom` arranca solo (también con C-BIOS y en cartuchos flash).
+- Cinta con pantalla de carga: `BLOAD"CAS:",R` con `ANUBIS_EGIPTO_CARGA.cas` (dibuja la portada y después carga el juego; sin probar en un MSX real).
+- Cartucho: `ANUBIS_EGIPTO.rom` arranca solo, muestra la portada y espera una tecla (o unos 5 s) (también con C-BIOS y en cartuchos flash).
 
 **ZX Spectrum 48K**
 - `ANUBIS_ZX.z80`: snapshot comprimido (Fuse, JSSpeccy, ZEsarUX, SpecEmu…).
@@ -50,7 +51,8 @@ cd fuentes/msx
 # orig.cas es el CAS original del juego (incluido)
 python3 extract.py          # game.bin (binario original &H8500-&HF310)
 python3 mkmons.py           # anubis_new.bin + ANUBIS_EGIPTO.cas
-python3 mkrom.py            # ANUBIS_EGIPTO.rom (cartucho)
+python3 mkrom.py            # ANUBIS_EGIPTO.rom (cartucho, con portada de splash.py)
+python3 mkload.py           # ANUBIS_EGIPTO_CARGA.cas (cinta con pantalla de carga)
 python3 mapa.py             # mapa_laberinto.png (opcional)
 
 cp ../spectrum/*.py .       # la conversión usa anubis_new.bin y mons.sym

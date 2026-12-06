@@ -1,9 +1,13 @@
 # Cartridge (32K ROM) version of ANUBIS for MSX1: the loader in page 1 copies the game to RAM
 # (C000-F310 from page 2, then page 2 is switched to RAM and 8500-BFFF is copied from page 1)
 import subprocess
+import splash
 B = 0x8500
 d = open('anubis_new.bin', 'rb').read()
 p1, p2 = d[:0xC000 - B], d[0xC000 - B:]
+NT, SPPATB, SPCOLB, SPNAMB = splash.data()
+SPP = 0x8000 + len(p2); SPC = SPP + len(SPPATB); SPN = SPC + len(SPCOLB)
+p2x = p2 + SPPATB + SPCOLB + SPNAMB          # splash data lives in page 2, after the game bytes
 ASM = r'''
         org 4000h
         db 'AB'
@@ -33,6 +37,8 @@ INIT:   di
         or c
         ld h,80h
         call 0024h              ; ENASLT
+        call SPLASH             ; cover page (colourised pntprs2), SCREEN 2; the game sets its own screen later
+        call SPWAIT
         ld hl,8000h             ; page 2 (ROM) -> C000..
         ld de,0C000h
         ld bc,{LEN2}
@@ -68,13 +74,15 @@ NOEXP:  ld a,c
         ldir
         ei
         jp 8500h
+'''+splash.CODE+splash.WAITKEY+'''
 DATA1:
 '''
-open('rom.asm', 'w').write(ASM.format(LEN1=len(p1), LEN2=len(p2)))
+open('rom.asm', 'w').write(ASM.format(LEN1=len(p1), LEN2=len(p2), SPPAT='{SPPAT}', SPCOL='{SPCOL}', SPNAM='{SPNAM}', NT='{NT}', BUF='{BUF}').replace('{SPPAT}', '%d' % SPP).replace('{SPCOL}', '%d' % SPC).replace('{SPNAM}', '%d' % SPN).replace('{NT}', '%d' % NT).replace('{BUF}', '0C000h'))
 subprocess.run(['pasmo', '--bin', 'rom.asm', 'rom_loader.bin'], check=True)
 ld = open('rom_loader.bin', 'rb').read()
 page1 = ld + p1
 assert len(page1) <= 0x4000, len(page1)
-rom = page1 + bytes(0x4000 - len(page1)) + p2 + bytes(0x4000 - len(p2))
+assert len(p2x) <= 0x4000, len(p2x)
+rom = page1 + bytes(0x4000 - len(page1)) + p2x + bytes(0x4000 - len(p2x))
 open('ANUBIS_EGIPTO.rom', 'wb').write(rom)
-print('ROM 32K: loader %d bytes, page1 free %d, page2 free %d' % (len(ld), 0x4000 - len(page1), 0x4000 - len(p2)))
+print('ROM 32K: loader %d bytes, page1 free %d, page2 free %d' % (len(ld), 0x4000 - len(page1), 0x4000 - len(p2x)))

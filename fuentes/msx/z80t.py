@@ -47,7 +47,7 @@ class Z:
         while True:
             if s.pc == 0xFFFF or s.pc in stop_at: return
             n += 1; assert n < 5_000_000
-            pc0 = s.pc; o = s.fetch()
+            pc0 = s.pc; s.last = pc0; o = s.fetch()
             if o == 0: pass
             elif o & 0xC7 == 0x06: s.setr(o >> 3 & 7, s.fetch())
             elif o & 0xC0 == 0x40:
@@ -95,6 +95,13 @@ class Z:
             elif o & 0xC7 == 0xC2:
                 a = s.fetch16()
                 if o >> 3 & 7 < 4 and s.cond(o >> 3 & 7): s.pc = a
+            elif o == 0xED:
+                p = s.fetch()
+                if p == 0xB0:
+                    while s.rr('bc'):
+                        s.wr(s.rr('de'), s.rd(s.rr('hl')))
+                        s.sr('hl', (s.rr('hl') + 1) & 0xFFFF); s.sr('de', (s.rr('de') + 1) & 0xFFFF); s.sr('bc', s.rr('bc') - 1)
+                else: raise Exception('ed %02X' % p)
             elif o == 0xCB:
                 p = s.fetch()
                 if p & 0xF8 == 0x38: v = s.getr(p & 7); s.f_c = v & 1; s.setr(p & 7, v >> 1)
