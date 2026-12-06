@@ -34,7 +34,7 @@ para ZX Spectrum 48K y una versión web jugable en el navegador.
 **MSX**
 - Cinta: `BLOAD"CAS:",R` con `ANUBIS_EGIPTO.cas` (openMSX, blueMSX, WebMSX con BIOS de MSX).
   Para un MSX real, convierte el CAS a audio con `python3 fuentes/msx/cas2wav.py ANUBIS_EGIPTO.cas anubis.wav`.
-- Cinta con pantalla de carga: `BLOAD"CAS:",R` con `ANUBIS_EGIPTO_CARGA.cas` (dibuja la portada y después carga el juego; sin probar en un MSX real).
+- Cinta con pantalla de carga: `BLOAD"CAS:",R` con `ANUBIS_EGIPTO_CARGA.cas` (dibuja la portada y carga el juego ella misma con las rutinas de cinta de la BIOS, sin volver a BASIC; requiere una BIOS MSX con BASIC, no sirve con C-BIOS).
 - Cartucho: `ANUBIS_EGIPTO.rom` arranca solo, muestra la portada y espera a que pulses una tecla (también con C-BIOS y en cartuchos flash).
 
 **ZX Spectrum 48K**

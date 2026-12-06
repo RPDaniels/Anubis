@@ -95,8 +95,17 @@ class Z:
             elif o & 0xC7 == 0xC2:
                 a = s.fetch16()
                 if o >> 3 & 7 < 4 and s.cond(o >> 3 & 7): s.pc = a
+            elif o == 0x2A:
+                a = s.fetch16(); s.sr('hl', s.rd(a) | s.rd(a + 1) << 8)
+            elif o == 0xE9: s.pc = s.rr('hl')
+            elif o == 0x19:
+                t = s.rr('hl') + s.rr('de'); s.f_c = t > 0xFFFF; s.sr('hl', t & 0xFFFF)
             elif o == 0xED:
                 p = s.fetch()
+                if p == 0x5B:
+                    a = s.fetch16(); s.sr('de', s.rd(a) | s.rd(a + 1) << 8); continue
+                if p == 0x52:
+                    t = s.rr('hl') - s.rr('de') - (1 if s.f_c else 0); s.f_c = t < 0; s.f_z = (t & 0xFFFF) == 0; s.sr('hl', t & 0xFFFF); continue
                 if p == 0xB0:
                     while s.rr('bc'):
                         s.wr(s.rr('de'), s.rd(s.rr('hl')))

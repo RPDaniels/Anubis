@@ -3,21 +3,57 @@
 # keyboard buffer; on RET BASIC reads it and loads the game while the cover stays on screen.
 import struct, subprocess
 import splash
-ORG = 0xA000
+ORG = 0x8000
 ASM = r'''
         org {ORG}
 START:  call SPLASH
-        ld hl,CMD
-        ld de,0FBF0h            ; KEYBUF
-        ld bc,CMDEND-CMD
-        ldir
-        ld hl,0FBF0h
-        ld (0F3FAh),hl          ; GETPNT
-        ld hl,0FBF0h+CMDEND-CMD
-        ld (0F3F8h),hl          ; PUTPNT
+        call LOADER             ; reads the game from the tape itself (BIOS TAPION/TAPIN): BASIC never gets control back,
+        ret                     ;   so it cannot switch the screen to text; only reached if the load fails
+; ---- tape loader: must stay below 8500h, the game overwrites everything from there
+LOADER: call 00E1h              ; TAPION: header block of the next file
+        jr c,LFAIL
+        ld b,16                 ; 10 x D0 + 6-character name
+LH:     push bc
+        call 00E4h              ; TAPIN
+        pop bc
+        jr c,LFAIL
+        djnz LH
+        call 00E7h              ; TAPIOF
+        call 00E1h              ; TAPION: data block
+        jr c,LFAIL
+        ld hl,VS                ; start, end, run address
+        ld b,6
+LV:     push hl
+        push bc
+        call 00E4h
+        pop bc
+        pop hl
+        jr c,LFAIL
+        ld (hl),a
+        inc hl
+        djnz LV
+        ld hl,(VS)
+LD1:    push hl
+        call 00E4h
+        pop hl
+        jr c,LFAIL
+        ld (hl),a
+        ld de,(VE)
+        or a
+        sbc hl,de
+        jr z,LDONE
+        add hl,de
+        inc hl
+        jr LD1
+LDONE:  call 00E7h
+        ld hl,(VX)
+        jp (hl)
+LFAIL:  call 00E7h
         ret
-CMD:    db 'BLOAD"CAS:",R',13
-CMDEND:
+VS:     dw 0
+VE:     dw 0
+VX:     dw 0
+LEND:
 ''' + splash.CODE + r'''
 SPPAT:  incbin "sp_pat.bin"
 SPCOL:  incbin "sp_col.bin"
@@ -30,6 +66,8 @@ src = ASM.format(ORG='0%04Xh' % ORG, NT=NT, SPPAT='SPPAT', SPCOL='SPCOL', SPNAM=
 open('load.asm', 'w').write(src)
 r = subprocess.run(['pasmo', '--bin', 'load.asm', 'load.bin', 'load.sym'], capture_output=True, text=True)
 assert r.returncode == 0, r.stdout + r.stderr
+syms = {l.split()[0]: int(l.split()[2].rstrip('H'), 16) for l in open('load.sym') if len(l.split()) >= 3 and l.split()[1] == 'EQU'}
+assert syms['LEND'] < 0x8500, hex(syms['LEND'])
 code = open('load.bin', 'rb').read()
 orig = open('orig.cas', 'rb').read()
 hdr = orig[:32]
