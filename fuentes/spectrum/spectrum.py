@@ -78,6 +78,7 @@ ATTRTAB equ 7800h           ; MSX colour byte -> Spectrum attribute (built by IN
 ; ------------------------------------------------------------------ start-up
 INIT:   di
         ld sp,8000h
+        call 6840h              ; cover screen (code and data are loaded at 6000h-6FFFh and wiped just below)
         ld hl,SH                ; clear the shadow VRAM
         ld de,SH+1
         ld bc,0EFFh
@@ -2059,16 +2060,23 @@ def tap_block(flag, data):
 def basic_line(num, tokens):
     return struct.pack('>H', num) + struct.pack('<H', len(tokens) + 1) + tokens + b'\r'
 
-def make_tap(img, entry, out, name='ANUBIS'):
+def make_tap(img, entry, out, name='ANUBIS', screen=None, extra=None):
     VAL, CLEAR, LOAD, CODE, RAND, USR, BORDER, PAPER, INK, CLS = 0xB0, 0xFD, 0xEF, 0xAF, 0xF9, 0xC0, 0xE7, 0xDA, 0xD9, 0xFB
     def num(v): return bytes([VAL]) + b'"' + str(v).encode() + b'"'
     toks = (bytes([BORDER]) + num(0) + b':' + bytes([PAPER]) + num(0) + b':' + bytes([INK]) + num(7) + b':' +
-            bytes([CLS]) + b':' + bytes([CLEAR]) + num(24575) + b':' + bytes([LOAD]) + b'""' + bytes([CODE]) + b':' +
+            bytes([CLS]) + b':' + bytes([CLEAR]) + num(24575) + b':' + (bytes([LOAD]) + b'""' + bytes([0xAA]) + b':' if screen else b'') +
+            (bytes([LOAD]) + b'""' + bytes([CODE]) + b':' if extra else b'') +
+            bytes([LOAD]) + b'""' + bytes([CODE]) + b':' +
             bytes([RAND, USR]) + num(entry))
     prog = basic_line(10, toks)
     hdr = bytes([0]) + name.ljust(10).encode() + struct.pack('<HHH', len(prog), 10, len(prog))
     chdr = bytes([3]) + name.ljust(10).encode() + struct.pack('<HHH', len(img), IMGBASE, 32768)
-    data = tap_block(0, hdr) + tap_block(0xFF, prog) + tap_block(0, chdr) + tap_block(0xFF, img)
+    data = tap_block(0, hdr) + tap_block(0xFF, prog)
+    if screen:
+        data += tap_block(0, bytes([3]) + b'SCREEN'.ljust(10) + struct.pack('<HHH', len(screen), 16384, 32768)) + tap_block(0xFF, screen)
+    if extra:
+        data += tap_block(0, bytes([3]) + b'COVER'.ljust(10) + struct.pack('<HHH', len(extra), 0x6000, 32768)) + tap_block(0xFF, extra)
+    data += tap_block(0, chdr) + tap_block(0xFF, img)
     open(out, 'wb').write(data)
 
 # ------------------------------------------------------------------ TAP -> WAV (standard ROM timings)
@@ -2101,5 +2109,6 @@ def tap_to_wav(tapfile, wavfile, rate=44100):
 if __name__ == '__main__':
     img, hs = build()
     open('anubis_zx.bin', 'wb').write(img)
-    make_tap(img, hs['INIT'], 'ANUBIS_ZX.tap')
+    import splash
+    make_tap(img, hs['INIT'], 'ANUBIS_ZX.tap', screen=splash.zx_screen(), extra=splash.zx_blob())
     print('image %04X-%04X, entry %d' % (IMGBASE, IMGBASE + len(img) - 1, hs['INIT']))

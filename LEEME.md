@@ -38,8 +38,8 @@ para ZX Spectrum 48K y una versión web jugable en el navegador.
 - Cartucho: `ANUBIS_EGIPTO.rom` arranca solo, muestra la portada y espera a que pulses una tecla (también con C-BIOS y en cartuchos flash).
 
 **ZX Spectrum 48K**
-- `ANUBIS_ZX.z80`: snapshot comprimido (Fuse, JSSpeccy, ZEsarUX, SpecEmu…).
-- `ANUBIS_ZX.tap`: cinta con cargador (`LOAD ""`); válida también para cargar en una máquina real con un reproductor de TAP.
+- `ANUBIS_ZX.z80`: snapshot comprimido (Fuse, JSSpeccy, ZEsarUX, SpecEmu…). Arranca con la portada y espera a que pulses una tecla.
+- `ANUBIS_ZX.tap`: cinta con cargador (`LOAD ""`); válida también para cargar en una máquina real con un reproductor de TAP. Muestra la portada como pantalla de carga (SCREEN$) y, al terminar, otra vez a la espera de una tecla. La carga dura más (la imagen son 6,9 KB).
 
 ## Construir desde las fuentes
 

@@ -181,3 +181,133 @@ AK1:    ld a,b
         xor a
         ret
 """
+
+# ---------------------------------------------------------------- ZX Spectrum version
+# MSX colour -> (ink, bright) on black paper
+ZXINK = {2: (4, 0), 4: (1, 0), 7: (5, 1), 8: (2, 1), 10: (6, 0), 11: (6, 1), 14: (7, 0), 15: (7, 1), 1: (0, 0)}
+ZX_TC, ZX_SPN, ZX_TP, ZX_CODE, ZX_NB = 0x6000, 0x6100, 0x6400, 0x6840, 0x7000
+
+ZXASM = r"""
+        org {CODE}h
+ZSPLASH: ld hl,4000h            ; clear the bitmap
+        ld de,4001h
+        ld bc,17FFh
+        ld (hl),0
+        ldir
+        ld hl,{SPN}h            ; name table, run-length coded (count,value ... 0)
+        ld de,{NB}h
+ZD1:    ld a,(hl)
+        or a
+        jr z,ZD9
+        ld b,a
+        inc hl
+        ld a,(hl)
+        inc hl
+ZD2:    ld (de),a
+        inc de
+        djnz ZD2
+        jr ZD1
+ZD9:    ld hl,{NB}h             ; bitmap: 768 cells of 8 lines
+        ld de,4000h
+        ld c,24
+ZR:     push de
+        ld b,32
+ZC:     push bc
+        push de
+        push hl
+        ld l,(hl)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,{TP}h
+        add hl,bc
+        ld b,8
+ZL:     ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        djnz ZL
+        pop hl
+        inc hl
+        pop de
+        inc e
+        pop bc
+        djnz ZC
+        pop de
+        ld a,e
+        add a,32
+        ld e,a
+        jr nc,ZN
+        ld a,d
+        add a,8
+        ld d,a
+ZN:     dec c
+        jr nz,ZR
+        ld hl,{NB}h             ; attributes: one per tile, from the colour table (page-aligned)
+        ld de,5800h
+        ld c,3
+ZA0:    ld b,0
+ZA1:    ld a,(hl)
+        inc hl
+        push hl
+        ld h,{TCH}h
+        ld l,a
+        ld a,(hl)
+        pop hl
+        ld (de),a
+        inc de
+        djnz ZA1
+        dec c
+        jr nz,ZA0
+        ld de,3000              ; let go of any key already down (bounded), wait for a key, release
+ZW0:    call ZKEY
+        jr z,ZW1
+        dec de
+        ld a,d
+        or e
+        jr nz,ZW0
+ZW1:    call ZKEY
+        jr z,ZW1
+ZW2:    call ZKEY
+        jr nz,ZW2
+        ret
+ZKEY:   xor a
+        in a,(0FEh)
+        cpl
+        and 1Fh
+        ret
+"""
+
+def zx_blob():
+    """bytes for 6000h..: colour table (256), names (768), tile patterns, then the splash code at ZX_CODE"""
+    import subprocess
+    n, pats, cols, nam = data()
+    tc = bytes((ZXINK[c][1] << 6) | ZXINK[c][0] for c in cols)
+    assert len(nam) <= 0x300 and len(tc) <= 256
+    ZXLEN = ZX_CODE - ZX_TC
+    blob = bytearray(ZXLEN)
+    blob[0:len(tc)] = tc
+    blob[ZX_SPN - ZX_TC:ZX_SPN - ZX_TC + len(nam)] = nam
+    blob[ZX_TP - ZX_TC:ZX_TP - ZX_TC + len(pats)] = pats
+    assert ZX_TP - ZX_TC + len(pats) <= ZXLEN
+    src = ZXASM.format(CODE='%X' % ZX_CODE, SPN='%X' % ZX_SPN, NB='%X' % ZX_NB, TP='%X' % ZX_TP, TCH='%X' % (ZX_TC >> 8))
+    open('zsplash.asm', 'w').write(src)
+    r = subprocess.run(['pasmo', '--bin', 'zsplash.asm', 'zsplash.bin'], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    code = open('zsplash.bin', 'rb').read()
+    assert ZX_CODE + len(code) <= 0x6F00
+    return bytes(blob) + code
+
+def zx_screen():
+    """6912 bytes SCREEN$ for the tape loading screen"""
+    n, pats, cols, nam = data()
+    tiles, names = build()
+    scr = bytearray(6912)
+    for i in range(768):
+        t, col = tiles[names[i]]
+        r, c = divmod(i, 32)
+        for y in range(8):
+            scr[((r >> 3) << 11) | (y << 8) | ((r & 7) << 5) | c] = t[y]
+        scr[6144 + i] = (ZXINK[col][1] << 6) | ZXINK[col][0]
+    return bytes(scr)
