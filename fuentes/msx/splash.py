@@ -157,14 +157,16 @@ SN9:    ld hl,{BUF}
         ret
 """
 WAITKEY = r"""
-SPWAIT: ld de,20000             ; any key, or about five seconds
-SW1:    call ANYKEY
-        jr nz,SW2
+SPWAIT: ld de,3000              ; first let go of any key already down (bounded)
+SW0:    call ANYKEY
+        jr z,SW1
         dec de
         ld a,d
         or e
-        jr nz,SW1
-SW2:    call ANYKEY             ; wait for the key to be released
+        jr nz,SW0
+SW1:    call ANYKEY             ; wait for a key press, no timeout
+        jr z,SW1
+SW2:    call ANYKEY             ; and for it to be released
         jr nz,SW2
         ret
 ANYKEY: ld b,9
