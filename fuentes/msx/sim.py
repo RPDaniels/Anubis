@@ -9,7 +9,7 @@ OPEN = 0x20
 
 import random as _r
 def room_style(room):
-    """0 normal, 1 lapis tile floor (0x94), 2 gilded cornice floor (0xD8), 3 gilded cornice ceiling"""
+    """0 normal, 1 lapis tile floor (0x94), 2 gilded cornice floor (0xD8), 3 green Greek-key floor + gilded cornice ceiling"""
     if room in (0, 240): return 0
     if room == 50: return 1          # lapis room: pink-and-blue tile floor
     v = _r.Random(555 + room * 17).random()
@@ -17,7 +17,7 @@ def room_style(room):
 STYLE_CHARS = None
 def style_chars(style):
     fb, fr, ca, cb = art.FLOOR_B, art.FLOOR_R, art.CEIL_A, art.CEIL_B
-    return [(fb, fr, ca, cb), (0x94, 0x94, ca, cb), (0xD8, 0xD8, ca, cb), (fb, fr, 0xD8, 0xD8)][style]
+    return [(fb, fr, ca, cb), (0x94, 0x94, ca, cb), (0xD8, 0xD8, ca, cb), (art.GRECA, art.GRECA, 0xD8, 0xD8)][style]
 def band_pass(nt, style=0):
     FB, FR, CA, CB = style_chars(style)
     """nt: bytearray(768) name table. Same algorithm as Z80 DECOR pass."""
@@ -64,6 +64,8 @@ def compose(m, room, decor=True, entries=None, objdefs=None, objects=True):
     run(m, vram, 0xb18f)
     t = m[0xcb00 + room]
     run(m, vram, 0xb000 + 13 * t)
+    import packs
+    packs.apply_to_vram(vram, room)
     if decor:
         nt = bytearray(vram[NT:NT + 768])
         for i in range(32): nt[i] = art.BLANK

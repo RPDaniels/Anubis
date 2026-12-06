@@ -273,6 +273,10 @@ obj('papyrus', [[0x84, 0x85], [0xF0, 0xF1], [0x5C, 0x5D]], [
     '....########....'])
 GROUP_COLORS[0x80 >> 3] = (3, 1)
 
+# green Greek-key floor band (the old 'greca verde'), a new floor style
+GRECA = 0x86
+tile(GRECA, '########', '........', '.#######', '.#.....#', '.#.....#', '.#.#####', '.#......', '########')
+
 # winged sun disk 3x1 (wall painting)
 obj('wingsun', [[0xE8, 0x5F, 0xE9]], None)
 tile(0xE8, '........', '##......', '.####...', '..######', '...#####', '....####', '......##', '........')

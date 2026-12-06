@@ -1,10 +1,10 @@
 # Offline generator of per-room decoration lists
 import random
-import art, sim
+import art, sim, packs
 from rooms import Mem
 
 OPEN = 0x20
-FLOORS = {art.FLOOR_B, art.FLOOR_R, 0x94, 0xD8}
+FLOORS = {art.FLOOR_B, art.FLOOR_R, 0x94, 0xD8, art.GRECA}
 CEILS = {art.CEIL_A, art.CEIL_B, 0xD8}
 MASON = set(range(0x60, 0x68))
 
@@ -55,7 +55,7 @@ ORIG = {
     'cobra':    _orig(3, 4, list(range(0x78, 0x84))),
 }
 FULL = {'pillar', 'column', 'statue'}
-OBJDEFS = dict(art.OBJ); OBJDEFS.update(PANELS); OBJDEFS.update(ORIG)
+OBJDEFS = dict(art.OBJ); OBJDEFS.update(PANELS); OBJDEFS.update(ORIG); OBJDEFS.update(packs.all_defs())
 OBJ_IDS = {name: i for i, name in enumerate(OBJDEFS)}
 ID_NAMES = {i: n for n, i in OBJ_IDS.items()}
 OBJDEFS_BY_ID = {i: OBJDEFS[n] for n, i in OBJ_IDS.items()}
@@ -130,6 +130,8 @@ LOTUS_POS = {}   # filled by room_entries
 
 def room_entries(m, room):
     rng = random.Random(1000 + room * 7919)
+    forb = packs.room_forbidden(room)
+    def compat(n): return not (set(OBJDEFS[n][2]) & forb)
     base = sim.compose(m, room, objects=False)[0x1800:0x1b00]
     full = sim.compose(m, room, objects=True)[0x1800:0x1b00]
     occ = set()
@@ -141,6 +143,11 @@ def room_entries(m, room):
                     occ.add((r + dy) * 32 + c + dx)
     used = set(occ) | KEEP
     entries = []
+    for name, pr, pc in packs.POS.get(room, []):      # big images loaded per room (tile packs), set into thick masonry
+        entries.append((OBJ_IDS['pk_' + name], pr * 32 + pc))
+        w, h, _ = OBJDEFS['pk_' + name]
+        for y in range(-2, h + 2):
+            for x in range(-2, w + 2): used.add((pr + y) * 32 + pc + x)
     # cobwebs in the upper corners of the corridors
     HANG = (OPEN, art.LOTUS, art.BUD)
     def solid(i): return base[i] not in HANG
@@ -201,7 +208,7 @@ def room_entries(m, room):
 
     # floor objects
     spots = []
-    for name in ([] if theme else [n for n in FLOOR_OBJS if n not in NO_OBJ.get(room, ())]):
+    for name in ([] if theme else [n for n in FLOOR_OBJS if n not in NO_OBJ.get(room, ()) and compat(n)]):
         w, h, _ = OBJDEFS[name]
         for r in range(1, 19):
             for c in range(2, 31 - w + 1):
@@ -233,7 +240,7 @@ def room_entries(m, room):
         reserve(pos, w, h, 2)
     # wall paintings: float on the back wall with free space below
     spots = []
-    for name in ([] if theme else WALL_OBJS):
+    for name in ([] if theme else [n for n in WALL_OBJS if compat(n)]):
         w, h, _ = OBJDEFS[name]
         for r in range(1, 19):
             for c in range(2, 31 - w + 1):
@@ -262,7 +269,7 @@ def room_entries(m, room):
         reserve(pos, w, h, 3)
     # inscription panels inside thick masonry
     spots = []
-    for name in PANELS:
+    for name in [n for n in PANELS if compat(n)]:
         w, h, _ = PANELS[name]
         for r in range(1, 19):
             for c in range(2, 31 - w + 1):
@@ -286,6 +293,8 @@ def room_entries(m, room):
             reserve(pos, w, h, 2)
     if room in DROP_OBJ:
         entries = [(o, p) for o, p in entries if ID_NAMES.get(o) not in DROP_OBJ[room]]
+    if room in packs.PACK_ROOMS:      # the pack rewrites these char groups: nothing else in the room may use them
+        entries = [(o, p) for o, p in entries if ID_NAMES[o].startswith('pk_') or not (set(OBJDEFS_BY_ID[o][2]) & forb)]
     return entries
 
 if __name__ == '__main__':

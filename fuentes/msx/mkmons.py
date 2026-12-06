@@ -859,7 +859,7 @@ ER1:    call 004Dh
         djnz ER1
         ret
 CODE11END:
-        org 9C10h
+        org 9C20h
 ; ---- canopic jar fanfare: a C major chord on the three PSG voices gliding up an octave
 ; (one semitone every two frames), then held while it fades out
 CANFAN: ld hl,CFINIT
@@ -1898,7 +1898,7 @@ def post_patch(d):
     print('code7 %04X-%04X' % (CODE7, c7 - 1))
     assert c7 <= CODE7_END
     for nm, lo, hi in (('DATA2', DATA2, DATA2_END), ('CODE9', CODE9, CODE9_END), ('CODE10', CODE10, CODE10_END),
-                       ('CP0', 0xD6E0, 0xD710), ('CP1', 0xD7A0, 0xD7D0), ('CP2', 0xD8B0, 0xD8E0), ('CP3', 0x9C10, 0x9D00), ('CODE11', 0xA04C, 0xA0EA), ('CODE12', 0xBB67, 0xBBDD)):
+                       ('CP0', 0xD6E0, 0xD710), ('CP1', 0xD7A0, 0xD7D0), ('CP2', 0xD8B0, 0xD8E0), ("CP3", 0x9C20, 0x9D00), ('CODE11', 0xA04C, 0xA0EA), ('CODE12', 0xBB67, 0xBBDD)):
         e = sym[nm + 'END']
         print('%s %04X-%04X (limit %04X)' % (nm, lo, e - 1, hi))
         assert e <= hi

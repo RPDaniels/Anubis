@@ -67,6 +67,8 @@ python3 makez80.py          # ANUBIS_ZX.z80
 | `rooms.py`, `render.py` | Mini-intérprete de las rutinas de dibujo y renderizador de VRAM a PNG |
 | `sim.py` | Modelo Python del pase de decoración (cenefas, techos, lotos, estilos de suelo por sala) |
 | `gen.py` | Colocación de objetos por sala, salas temáticas (`THEMES`), recogibles múltiples, loto en la 240 |
+| `packs.py`, `packs_data.py` | Imágenes grandes (esfinge, Anubis, arquero, poción, pájaro y animal dorados) que se cargan al entrar en 14 salas y se restauran al salir; datos en `packs_data.py` |
+| `verify.py`, `z80t.py` | Prueba: ejecuta la rutina Z80 real de decoración (intérprete mínimo) en las 256 salas y la compara con el modelo de Python |
 | `build.py` | Aplica tiles y colores y retoca plantillas y marcador |
 | `make.py` | Rutina Z80 de decoración, listas por sala, despachador de rutinas originales, título; empaqueta el CAS |
 | `title.py` | Decoración de la pantalla de título |
@@ -93,11 +95,11 @@ python3 makez80.py          # ANUBIS_ZX.z80
   Toda la decoración las respeta.
 - **Pantalla:** 3 franjas de plantillas (C500-CA3F) más una rutina opcional por sala en D5C0+16·sala. Los huecos vacíos
   de esa tabla se reutilizan como memoria libre.
-- **Memoria de los añadidos (MSX):** 87D0-8B40 datos de monstruos · 8D90-9C04 decoración (buffer 9D00-9FFF) ·
+- **Memoria de los añadidos (MSX):** 87D0-8B40 datos de monstruos · 8D90-9BFA decoración (buffer 9D00-9FFF) · A6CD-A7B4, B447-B611, B710-B736 y F174-F22D cargador, tablas y datos de las imágenes por sala (zonas sin uso del original) ·
   A10F-A224, B898-BB34, BBDD-BDDC código de monstruos y objetos · A400-A6CC título ·
   D610-D6C0 texto de fin de partida y sonido de daño · D720-D790 sonidos · D7E0-D8A0 muerte ·
   D900-DC00 cambio de sala y recogibles · DC10-DE40 modo 5 y loto · DE50-DED0 variables ·
-  DEE0-DFF0 llegada al loto (acorde y fundido; también A04C-A0EA, relleno de NOP que el juego atraviesa, y 9C10-9D00) · E000-E5C0 pantallas finales · BB67-BBDC vasos del final (bytes a cero sin uso del original).
+  DEE0-DFF0 llegada al loto (acorde y fundido; también A04C-A0EA, relleno de NOP que el juego atraviesa, y 9C20-9D00) · E000-E5C0 pantallas finales · BB67-BBDC vasos del final (bytes a cero sin uso del original).
 - **Sonido MSX:** arpegio de Do mayor al coger objetos; acorde de Do mayor a tres voces que sube una octava al coger un vaso canopo; dos tonos graves a un semitono al perder vida;
   barrido de agudo a grave al morir. Todo pasa por `PSGW`, `WAITJ` y `PSGDLY`, que el Spectrum sustituye.
 - **Spectrum:** los efectos alternan los canales A, B y C del PSG cada 20 ms (acorde arpegiado); la música del título usa una sola voz limpia.

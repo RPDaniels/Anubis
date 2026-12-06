@@ -19,7 +19,8 @@ SIDER   equ {SIDE_R}
 LOTUS   equ {LOTUS}
 BUD     equ {BUD}
         org {CODE}h
-DECOR:  ld hl,1800h
+DECOR:  call PACKH
+        ld hl,1800h
         ld de,BUF
         ld bc,768
         call 0059h              ; LDIRMV name table -> buffer
@@ -266,15 +267,127 @@ SAV0:   db 0
 SAV1:   db 0
 SAV2:   db 0
 SAV3:   db 0
-OBJTAB:
-{OBJTAB}
 {OBJDEFS}
+PFL:    db 0
 LISTS:
 {LISTS}
 LISTEND:
         org 0A400h              ; dead code of the original (old jump routines)
 {TITLE}
 ENDALL:
+{SEGS}
+'''
+
+PACKASM = r'''
+PACKH:  ld a,(0F304h)
+        ld c,a
+        ld hl,PKTAB
+PK1:    ld a,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        cp 0FFh
+        jr z,PKN
+        cp c
+        jr nz,PK1
+        ex de,hl
+        push hl
+        call RESTO              ; undo a previous pack first
+        pop hl
+        ld a,1
+        ld (PFL),a
+PKG:    ld a,(hl)               ; char group code
+        inc hl
+        cp 0FFh
+        ret z
+        ld c,(hl)               ; colour byte
+        inc hl
+        ld b,(hl)               ; tiles in this group
+        inc hl
+        push hl
+        push bc
+        push af
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl                ; DE = VRAM pattern address
+        pop af
+        rrca
+        rrca
+        rrca
+        and 1Fh
+        ld l,a
+        ld h,20h                ; HL = colour table entry
+        pop bc
+        push bc
+        ld a,c
+        push de
+        call 004Dh              ; WRTVRM
+        pop de
+        pop bc
+        pop hl
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        push bc
+        push hl
+        call 005Ch              ; LDIRVM
+        pop hl
+        pop bc
+        add hl,bc
+        jr PKG
+PKN:
+RESTO:  ld a,(PFL)              ; leaving a pack room: restore the groups from the master copy
+        or a
+        ret z
+        xor a
+        ld (PFL),a
+        ld hl,GLT
+        ld b,12
+RS1:    push bc
+        push hl
+        ld a,(hl)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        push hl
+        ld de,0CDA0h
+        add hl,de
+        pop de
+        ld bc,64
+        call 005Ch
+        pop hl
+        push hl
+        ld a,(hl)
+        rrca
+        rrca
+        rrca
+        and 1Fh
+        ld e,a
+        ld d,0
+        ld hl,0D5A0h
+        add hl,de
+        ld a,(hl)
+        ld h,20h
+        ld l,e
+        call 004Dh
+        pop hl
+        inc hl
+        pop bc
+        djnz RS1
+        ret
+GLT:    db {GLT}
+PKTAB:
+{PKTAB}
 '''
 
 def build(outbin, outcas):
@@ -284,9 +397,30 @@ def build(outbin, outcas):
     ids = sorted(gen.OBJDEFS_BY_ID)
     objtab = '\n'.join('        dw OD%d' % i for i in ids)
     defs = []
+    import packs
+    pkdefs = {}
     for i in ids:
         w, h, ch = gen.OBJDEFS_BY_ID[i]
-        defs.append('OD%d:    db %d,%d,%s' % (i, w, h, ','.join(str(c) for c in ch)))
+        line = 'OD%d:    db %d,%d,%s' % (i, w, h, ','.join(str(c) for c in ch))
+        if gen.ID_NAMES[i].startswith('pk_'): pkdefs[gen.ID_NAMES[i][3:]] = line
+        else: defs.append(line)
+    PRE = PACKASM.format(GLT=','.join(str(g) for g in packs.GL),
+                         PKTAB='\n'.join('        db %d\n        dw PK%s' % (r, p) for r, p in sorted(packs.ROOM_PACK.items())) + '\n        db 0FFh,0,0')
+    segs = [(0xA6CD, ['anu'], '', False), (0xB447, ['esf'], PRE, False), (0xB710, ['mis'], '', False),
+            (0xF174, [], 'OBJTAB:\n' + objtab + '\n', True)]
+    segtxt = []
+    for k, (org, rooms_, pre, wd) in enumerate(segs):
+        t = '        org 0%04Xh\n' % org + pre
+        for r in rooms_:
+            recs, _ = packs.alloc(r)
+            t += 'PK%s:\n' % r
+            for g, col, tl in recs:
+                t += '        db %d,%d,%d\n' % (g, (col[0] << 4) | col[1], len(tl))
+                for x in tl: t += '        db ' + ','.join(str(v) for v in x) + '\n'
+            t += '        db 0FFh\n'
+        if wd: t += '\n'.join(pkdefs.values()) + '\n'
+        t += 'SEGEND%d:\n' % k
+        segtxt.append(t)
     lists = []
     total = 0
     for r in range(256):
@@ -305,7 +439,7 @@ def build(outbin, outcas):
     import sim as _sim
     stab = [c for st in range(4) for c in _sim.style_chars(st)]
     packed = [sum(_sim.room_style(4 * k + j) << (2 * j) for j in range(4)) for k in range(64)]
-    src = ASM.format(STAB=','.join(map(str, stab)), STYLES=','.join(map(str, packed)), TITLE=title.asm(), NRL=len(rl), RLIST=','.join(map(str, rl)), CODE='%X' % CODE, OBJTAB=objtab, OBJDEFS='\n'.join(defs), LISTS='\n'.join(lists), **sym)
+    src = ASM.format(STAB=','.join(map(str, stab)), STYLES=','.join(map(str, packed)), TITLE=title.asm(), NRL=len(rl), RLIST=','.join(map(str, rl)), CODE='%X' % CODE, OBJTAB=objtab, OBJDEFS='\n'.join(defs), SEGS='\n'.join(segtxt), LISTS='\n'.join(lists), **sym)
     open('decor.asm', 'w').write(src)
     r = subprocess.run(['pasmo', '--bin', 'decor.asm', 'decor.bin', 'decor.sym'], capture_output=True, text=True)
     if r.returncode:
@@ -319,6 +453,12 @@ def build(outbin, outcas):
     end = syms['LISTEND']; tend = syms['ENDALL']
     print('decor %04X-%04X, title %04X-%04X, %d objects placed' % (CODE, end - 1, 0xA400, tend - 1, total))
     assert end <= BUF and tend <= 0xA800
+    for k, (org, _r, _p, _w) in enumerate(segs):
+        e = syms['SEGEND%d' % k]
+        print('segment %04X-%04X (%d bytes)' % (org, e - 1, e - org))
+        d[org - B:e - B] = code[org - CODE:e - CODE]
+    for k, lim in enumerate((0xA800, 0xB70E, 0xB898, 0xF279)):
+        assert syms['SEGEND%d' % k] <= lim, k
     d[CODE - B:end - B] = code[:end - CODE]
     d[0xA400 - B:tend - B] = code[0xA400 - CODE:tend - CODE]
     # hook: A3AA  LD (ROOMJP+1),HL ; A3AD CALL DECOR
